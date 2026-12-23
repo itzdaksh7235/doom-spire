@@ -264,8 +264,7 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: #64b852; }
 #flash.on { opacity: 0.45; transition: none; }
 
 /* ---------- Multiplayer ---------- */
-.name-row { display: flex; align-items: center; gap: 12px; }
-.name-row input, .join-box input, #chat-input {
+#chat-input {
   font: 16px "Silkscreen", monospace;
   color: #f4f1ea;
   background: rgba(12, 14, 20, 0.75);
@@ -274,10 +273,60 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: #64b852; }
   padding: 10px 12px;
   user-select: text;
 }
-.name-row input { width: 220px; }
-.name-row input:focus, .join-box input:focus, #chat-input:focus { outline: none; box-shadow: inset 0 0 0 2px #ffb347; }
-.join-box { display: flex; }
-.join-box input { width: 104px; text-transform: uppercase; letter-spacing: 3px; text-align: center; }
+#chat-input:focus { outline: none; box-shadow: inset 0 0 0 2px #ffb347; }
+
+/* ---------- Start menu: profile bar + play row ---------- */
+:root { --ctl-h: 46px; } /* one height for every control in the menu rows */
+
+.profile-bar {
+  display: flex; align-items: center; gap: 12px;
+  width: min(520px, 92vw); padding: 8px 8px 8px 10px;
+  background: rgba(12, 14, 20, 0.72);
+  box-shadow: 0 0 0 3px #10140c, inset 0 -4px 0 rgba(0, 0, 0, 0.35);
+}
+.profile-face { padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; }
+.profile-face .head { display: block; width: 40px; height: 40px; transition: transform 0.1s ease; }
+.profile-face:hover .head { transform: scale(1.08); }
+.profile-face .head .hair { height: 11px; }
+.profile-face .head .eye { top: 18px; }
+.profile-face .head .eye.l { left: 9px; }
+.profile-face .head .eye.r { right: 9px; }
+.profile-name { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.profile-name .label { font-size: 10px; }
+.profile-name input {
+  width: 100%; padding: 2px 0;
+  font: 20px "Silkscreen", monospace; color: #f4f1ea;
+  background: none; border: 0; border-bottom: 2px dashed #3a4156;
+  user-select: text;
+}
+.profile-name input:focus { outline: none; border-bottom-color: #ffb347; }
+.profile-name input::placeholder { color: #5a6070; }
+
+.acct {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  height: var(--ctl-h); padding: 0 14px;
+  font: 13px "Silkscreen", monospace; color: #1a1206; cursor: pointer;
+  background: #ffb347; border: 0;
+  box-shadow: inset 0 -4px 0 #b86f12, inset 0 3px 0 #ffd08a;
+}
+.acct:hover { filter: brightness(1.08); }
+.acct-dot { display: none; width: 9px; height: 9px; background: #64b852; }
+.acct.in { color: #f4f1ea; background: #2a2f3d; box-shadow: inset 0 -4px 0 #1b1f29, inset 0 3px 0 #3a4156; }
+.acct.in .acct-dot { display: block; }
+
+.play-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: stretch; }
+.play-row .btn { height: var(--ctl-h); padding-top: 0; padding-bottom: 0; }
+.join-box { display: flex; height: var(--ctl-h); box-shadow: 0 0 0 3px #10140c; }
+.join-box input {
+  width: 150px; height: 100%; padding: 0 12px;
+  font: 16px "Silkscreen", monospace; color: #f4f1ea; text-align: center; letter-spacing: 3px; text-transform: uppercase;
+  background: #12151d; border: 0; box-shadow: inset 0 0 0 2px #3a4156; user-select: text;
+}
+.join-box input::placeholder { letter-spacing: 1px; color: #5a6070; }
+.join-box input:focus { outline: none; box-shadow: inset 0 0 0 2px #ffb347; }
+/* The Join button joins onto the code box: one outline around both. */
+.join-box .btn { height: 100%; min-width: 0; padding: 0 18px; box-shadow: inset 0 -5px 0 #22561a, inset 0 3px 0 #64b852; }
+.join-box .btn:active { transform: none; }
 #net-status .dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; background: #64b852; vertical-align: 1px; }
 #net-status.off .dot { background: #8e2b22; }
 .offline .js-online { display: none !important; }
@@ -362,7 +411,7 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: #64b852; }
 .person .who small { color: #9aa0ad; font-size: 13px; }
 .person .acts { display: flex; gap: 6px; align-items: center; }
 .chipbtn.go { background: #3c8d2f; color: #fff; box-shadow: inset 0 -3px 0 #22561a; }
-.tag { font: 12px "Silkscreen", monospace; color: #9aa0ad; }
+.ptag { font: 12px "Silkscreen", monospace; color: #9aa0ad; }
 .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: #5a6070; vertical-align: 1px; }
 .dot.on { background: #64b852; }
 
@@ -450,7 +499,11 @@ body.touch .hud-keys { display: none; }
   .tag { display: none; }
   .btn { font-size: 19px; padding: 11px 22px; min-width: 200px; }
   .btn-small { font-size: 13px; padding: 8px 12px; min-width: 0; }
-  .name-row input, .join-box input { font-size: 14px; padding: 7px 10px; }
+  :root { --ctl-h: 36px; }
+  .profile-bar { padding: 5px 6px 5px 8px; }
+  .profile-face .head { width: 32px; height: 32px; }
+  .profile-name input { font-size: 15px; }
+  .join-box input { width: 120px; font-size: 13px; }
   .stats { font-size: 20px; gap: 18px; }
   .corner { top: 10px; right: 10px; }
 

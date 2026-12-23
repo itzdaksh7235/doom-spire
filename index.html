@@ -57,18 +57,24 @@
       <p class="kicker">a voxel parkour climb</p>
       <h1>Doom<br />Spire</h1>
       <p class="tag">Random floors. Beat the clock.<br />Touch a <span class="red">red block</span> and you drop back to your last checkpoint.</p>
-      <div class="name-row">
-        <label for="name-input" class="label">Your name</label>
-        <input id="name-input" maxlength="16" placeholder="Player" autocomplete="off" spellcheck="false" />
-        <button id="btn-account" class="chipbtn js-online" data-open="account">Log in / Sign up</button>
+      <!-- Who you are: your face, your name, your account -->
+      <div class="profile-bar">
+        <button class="profile-face" data-open="skin" aria-label="Change skin"><span class="head" id="menu-head"></span></button>
+        <div class="profile-name">
+          <label for="name-input" class="label">Your name</label>
+          <input id="name-input" maxlength="16" placeholder="Player" autocomplete="off" spellcheck="false" />
+        </div>
+        <button id="btn-account" class="acct js-online" data-open="account">
+          <span class="acct-dot"></span><span class="acct-text">Log in / Sign up</span>
+        </button>
       </div>
       <button id="btn-start" class="btn">Play Online</button>
-      <div class="row js-online">
+      <div class="play-row js-online">
         <button id="btn-solo" class="btn btn-small btn-ghost">Solo</button>
         <button id="btn-create" class="btn btn-small btn-ghost">Create room</button>
         <div class="join-box">
-          <input id="code-input" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" />
-          <button id="btn-join" class="btn btn-small btn-ghost">Join</button>
+          <input id="code-input" maxlength="5" placeholder="ROOM CODE" autocomplete="off" spellcheck="false" aria-label="Room code" />
+          <button id="btn-join" class="btn btn-small" disabled>Join</button>
         </div>
       </div>
       <p class="small" id="net-status">Connecting…</p>

@@ -153,8 +153,21 @@ function refreshMenu() {
   document.body.classList.toggle('offline', !backend.online);
   if (document.activeElement !== ui.name) ui.name.value = p.name === 'You' ? '' : p.name;
   const acc = document.getElementById('btn-account');
-  if (acc) acc.textContent = p.username ? `Account: ${p.username}` : 'Log in / Sign up';
+  acc.classList.toggle('in', !!p.username);
+  acc.querySelector('.acct-text').textContent = p.username || 'Log in / Sign up';
+  acc.title = p.username ? 'Your account' : 'Save your progress and play on any device';
+  refreshMenuHead();
   refreshNetStatus();
+}
+
+// The little face in the menu's profile bar, drawn from your skin.
+function refreshMenuHead() {
+  const el = document.getElementById('menu-head');
+  const s = resolveSkin(save.skin);
+  el.style.setProperty('--t', s.tone);
+  el.style.setProperty('--h', s.hat !== 'None' ? s.hatColor : s.hair === 'Bald' ? s.tone : s.hairColor);
+  el.style.setProperty('--e', s.eyes);
+  if (!el.firstChild) el.innerHTML = '<i class="hair"></i><i class="eye l"></i><i class="eye r"></i>';
 }
 
 function refreshNetStatus() {
@@ -228,7 +241,12 @@ $('btn-join').addEventListener('click', () => {
   if (code.length !== 5) return toast('Room codes have 5 letters');
   play('code', code);
 });
-ui.code.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-join').click(); });
+// Room codes: capitals only, no look-alike characters, and Join lights up once all 5 are in.
+ui.code.addEventListener('input', () => {
+  ui.code.value = ui.code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  $('btn-join').disabled = ui.code.value.length !== 5;
+});
+ui.code.addEventListener('keydown', (e) => { if (e.key === 'Enter' && ui.code.value.length === 5) $('btn-join').click(); });
 $('btn-resume').addEventListener('click', enterGame);
 ui.newTower.addEventListener('click', nextTower);
 $('btn-quit').addEventListener('click', leaveToMenu);
@@ -564,9 +582,9 @@ function renderSocial(d) {
   html += d.online.length
     ? d.online.map((p) => {
       let action;
-      if (friendPids.has(p.pid)) action = '<span class="tag">Friend ✓</span>';
+      if (friendPids.has(p.pid)) action = '<span class="ptag">Friend ✓</span>';
       else if (inPids.has(p.pid)) action = btn('Accept', 'accept', p.pid, 'go');
-      else if (outPids.has(p.pid)) action = '<span class="tag">Requested</span>';
+      else if (outPids.has(p.pid)) action = '<span class="ptag">Requested</span>';
       else action = btn('Add friend', 'add', p.pid);
       return row(headIcon(p.skin), p.name, p.sameRoom ? '<span class="dot on"></span>In your room' : esc(p.where), action, p.sameRoom ? 'mate' : '');
     }).join('')
@@ -622,6 +640,7 @@ function changeSkin(skin) {
   skinPreview.setSkin(save.skin);
   markSkinChoices();
   backend.setSkin(save.skin);
+  refreshMenuHead();
 }
 
 function renderMissions() {
