@@ -70,5 +70,7 @@ export class LocalBackend {
 
   chat() {}
   setSkin() {}
+  social() {}
+  friend() {}
   setName(name) { this.save.settings.name = name; this.markDirty(); }
 }

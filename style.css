@@ -343,3 +343,35 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: #64b852; }
 .chipbtn:hover { filter: brightness(1.2); }
 .chipbtn.on { background: #3c8d2f; color: #fff; box-shadow: inset 0 -3px 0 #22561a; }
 @media (max-width: 680px) { .skin-editor { grid-template-columns: 1fr; } .skin-stage { position: static; } .skin-view { height: 260px; } }
+
+/* ---------- Players & Friends tab ---------- */
+.social-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.my-code { display: flex; align-items: center; gap: 10px; }
+.my-code b { font: 20px "Silkscreen", monospace; letter-spacing: 3px; color: #f4f1ea; user-select: text; }
+#friend-code { width: 190px; letter-spacing: 2px; }
+.sec { font-family: "Silkscreen", monospace; font-size: 15px; margin-top: 6px; display: flex; align-items: baseline; gap: 10px; }
+.sec .count { font-size: 12px; color: #9aa0ad; }
+.person {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 12px; background: #1b1f29; box-shadow: inset 0 -3px 0 #12151d;
+}
+.person.mate { box-shadow: inset 0 -3px 0 #12151d, inset 4px 0 0 #64b852; }
+.person.offline { opacity: 0.6; }
+.person .who { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.person .who b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person .who small { color: #9aa0ad; font-size: 13px; }
+.person .acts { display: flex; gap: 6px; align-items: center; }
+.chipbtn.go { background: #3c8d2f; color: #fff; box-shadow: inset 0 -3px 0 #22561a; }
+.tag { font: 12px "Silkscreen", monospace; color: #9aa0ad; }
+.dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; background: #5a6070; vertical-align: 1px; }
+.dot.on { background: #64b852; }
+
+/* Little blocky face drawn from a player's skin colours */
+.head { position: relative; flex: none; width: 34px; height: 34px; background: var(--t); box-shadow: 0 0 0 2px #10140c; overflow: hidden; }
+.head.off { background: #3a4156; }
+.head .hair { position: absolute; left: 0; right: 0; top: 0; height: 9px; background: var(--h); }
+.head .eye { position: absolute; top: 15px; width: 6px; height: 5px; background: #f4f1ea; }
+.head .eye::after { content: ""; position: absolute; inset: 0 0 0 3px; background: var(--e); }
+.head .eye.l { left: 8px; }
+.head .eye.r { right: 8px; }
+.head .eye.r::after { inset: 0 3px 0 0; }

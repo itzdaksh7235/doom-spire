@@ -27,6 +27,8 @@ export function profileView(profile) {
     name: profile.name,
     coins: profile.coins,
     best: profile.best,
+    pid: profile.pid || null,
+    requests: (profile.requestsIn || []).length, // friend requests waiting
     missions: new Missions(profile, () => {}).list(),
   };
 }

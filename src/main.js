@@ -11,7 +11,7 @@ import { randomSeed } from './rules.js';
 import { LocalBackend } from './backend-local.js';
 import { NetBackend } from './net.js';
 import { RemotePlayers } from './players.js';
-import { SKIN_PARTS, cleanSkin, randomSkin } from './skins.js';
+import { SKIN_PARTS, cleanSkin, randomSkin, resolveSkin } from './skins.js';
 import { SkinPreview } from './skin-preview.js';
 
 // ---------- Tuning ----------
@@ -180,8 +180,8 @@ async function enterGame() {
 function play(how, code) {
   saveName();
   mode = how;
-  round.active = false;
-  remotes.clear();
+  // The current tower (if any) keeps running until the server confirms the new room,
+  // so a failed join (wrong code, full room) just leaves you where you were.
   if (backend.online) backend.start(how, code);
   else backend.start();
   enterGame();
@@ -281,13 +281,14 @@ function onBackend(from, type, data) {
   switch (type) {
     case 'joined':
       roomKind = data.kind; roomCode = data.code || null;
+      remotes.clear();
       ui.chatLog.innerHTML = '';
       refreshRoomHud();
       if (roomKind === 'private') note(`Room code: ${roomCode}`);
       break;
     case 'round': startRound(data); break;
-    case 'boosts': applyBoosts(); if (modal) renderModal(); break;
-    case 'profile': refreshCoinsAndBadges(); if (modal) renderModal(); if (state === 'menu') refreshMenu(); break;
+    case 'boosts': applyBoosts(); if (modal === 'shop') renderModal(); break;
+    case 'profile': refreshCoinsAndBadges(); if (modal === 'shop' || modal === 'missions') renderModal(); if (state === 'menu') refreshMenu(); break;
     case 'roster': remotes.roster(data, net.id); break;
     case 'snap': remotes.push(data, net.id); break;
     case 'leave': remotes.remove(data); break;
@@ -296,6 +297,13 @@ function onBackend(from, type, data) {
     case 'note': note(data); refreshCoinsAndBadges(); break;
     case 'toast': toast(data); flash('#ffb347'); break;
     case 'error': toast(data); break;
+    case 'joinFailed':
+      if (!round.active) { // started from the menu, so there's no game to go back to
+        if (document.pointerLockElement) document.exitPointerLock();
+        if (!modal) setState('menu');
+      }
+      break;
+    case 'social': if (modal === 'players') renderSocial(data); break;
     case 'addTime': round.timeLeft += data; break;
     case 'finished': onFinished(data); break;
     case 'online': if (state === 'menu') refreshNetStatus(); break;
@@ -360,6 +368,7 @@ function closeModal() {
   ui.modal.hidden = true;
   ui.modal.querySelector('.sheet').classList.remove('wide');
   if (skinPreview) skinPreview.stop();
+  clearInterval(socialTimer);
   modal = null;
   if (modalFrom === 'playing') enterGame();
   else setState(modalFrom);
@@ -369,9 +378,10 @@ document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('clic
 $('modal-close').addEventListener('click', closeModal);
 
 function renderModal() {
-  ui.modalTitle.textContent = { shop: 'Boost Shop', missions: 'Missions', settings: 'Settings', skin: 'Your Skin' }[modal];
+  ui.modalTitle.textContent = { shop: 'Boost Shop', missions: 'Missions', settings: 'Settings', skin: 'Your Skin', players: 'Players & Friends' }[modal];
   ui.modal.querySelector('.sheet').classList.toggle('wide', modal === 'skin');
   if (modal === 'skin') return renderSkin(); // has its own refresh, so the 3D preview isn't rebuilt on every coin update
+  if (modal === 'players') return renderPlayers(); // refreshed by the server's 'social' messages instead
   if (modal === 'shop') renderShop();
   if (modal === 'missions') renderMissions();
   if (modal === 'settings') renderSettings();
@@ -404,6 +414,90 @@ function renderShop() {
         ${btn}
       </div>`;
     }).join('');
+}
+
+// ---------- Players & Friends tab ----------
+let socialTimer = 0, socialData = null;
+
+function renderPlayers() {
+  if (!backend.online) {
+    ui.modalBody.innerHTML = `<p class="hint">Friends and the online players list need the game server. You're playing offline right now.</p>`;
+    return;
+  }
+  const pid = backend.profile.pid || '…';
+  ui.modalBody.innerHTML = `
+    <div class="social-top">
+      <div class="my-code">
+        <span class="label">Your friend code</span>
+        <b>${esc(pid)}</b>
+        <button class="chipbtn" data-copy="${esc(pid)}">Copy</button>
+      </div>
+      <div class="join-box">
+        <input id="friend-code" maxlength="8" placeholder="FRIEND CODE" autocomplete="off" spellcheck="false" />
+        <button class="btn btn-small btn-ghost" data-addcode>Add friend</button>
+      </div>
+    </div>
+    <div id="social-lists"><p class="hint">Loading…</p></div>`;
+  if (socialData) renderSocial(socialData);
+  clearInterval(socialTimer);
+  backend.social();
+  socialTimer = setInterval(() => backend.social(), 3000); // keep online status fresh while the tab is open
+}
+
+function headIcon(skin) {
+  if (!skin) return '<span class="head off"></span>';
+  const s = resolveSkin(skin);
+  const hair = s.hat !== 'None' ? s.hatColor : s.hair === 'Bald' ? s.tone : s.hairColor;
+  return `<span class="head" style="--t:${s.tone};--h:${hair};--e:${s.eyes}"><i class="hair"></i><i class="eye l"></i><i class="eye r"></i></span>`;
+}
+
+function renderSocial(d) {
+  socialData = d;
+  const box = document.getElementById('social-lists');
+  if (!box) return;
+  const friendPids = new Set(d.friends.map((f) => f.pid));
+  const inPids = new Set(d.incoming.map((f) => f.pid));
+  const outPids = new Set(d.outgoing.map((f) => f.pid));
+  const row = (icon, name, sub, buttons, cls = '') =>
+    `<div class="person ${cls}">${icon}<div class="who"><b>${esc(name)}</b><small>${sub}</small></div><div class="acts">${buttons}</div></div>`;
+  const btn = (label, act, pid, extra = '') => `<button class="chipbtn ${extra}" data-act="${act}" data-pid="${esc(pid)}">${label}</button>`;
+
+  let html = '';
+  if (d.incoming.length || d.outgoing.length) {
+    html += `<h4 class="sec">Friend requests</h4>`;
+    html += d.incoming.map((r) => row(headIcon(null), r.name, 'wants to be your friend', btn('Accept', 'accept', r.pid, 'go') + btn('Decline', 'decline', r.pid))).join('');
+    html += d.outgoing.map((r) => row(headIcon(null), r.name, 'request sent, waiting', btn('Cancel', 'cancel', r.pid))).join('');
+  }
+
+  html += `<h4 class="sec">Friends <span class="count">${d.friends.filter((f) => f.online).length} / ${d.friends.length} online</span></h4>`;
+  html += d.friends.length
+    ? d.friends.map((f) => row(
+      headIcon(f.skin), f.name,
+      `<span class="dot ${f.online ? 'on' : ''}"></span>${esc(f.where)}`,
+      (f.canJoin ? btn('Join', 'join', f.pid, 'go') : '') + btn('Remove', 'remove', f.pid),
+      f.online ? '' : 'offline')).join('')
+    : `<p class="hint">No friends yet. Add people from the list below, or swap friend codes.</p>`;
+
+  html += `<h4 class="sec">Players online <span class="count">${d.onlineTotal}</span></h4>`;
+  html += d.online.length
+    ? d.online.map((p) => {
+      let action;
+      if (friendPids.has(p.pid)) action = '<span class="tag">Friend ✓</span>';
+      else if (inPids.has(p.pid)) action = btn('Accept', 'accept', p.pid, 'go');
+      else if (outPids.has(p.pid)) action = '<span class="tag">Requested</span>';
+      else action = btn('Add friend', 'add', p.pid);
+      return row(headIcon(p.skin), p.name, p.sameRoom ? '<span class="dot on"></span>In your room' : esc(p.where), action, p.sameRoom ? 'mate' : '');
+    }).join('')
+    : `<p class="hint">Nobody else is online right now.</p>`;
+  box.innerHTML = html;
+}
+
+function addByCode() {
+  const input = document.getElementById('friend-code');
+  const code = input.value.trim().toUpperCase();
+  if (code.length !== 8) return toast('Friend codes have 8 letters');
+  backend.friend('add', code);
+  input.value = '';
 }
 
 // ---------- Skin tab ----------
@@ -502,6 +596,16 @@ ui.modalBody.addEventListener('click', (e) => {
   const claim = e.target.closest('[data-claim]');
   const q = e.target.closest('[data-q]');
   const res = e.target.closest('[data-res]');
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const { act: a, pid } = act.dataset;
+    if (a === 'join') { closeModal(); play('friend', pid); return; }
+    if (a === 'remove' && !confirm('Remove this friend?')) return;
+    backend.friend(a, pid);
+  }
+  if (e.target.closest('[data-addcode]')) addByCode();
+  const copy = e.target.closest('[data-copy]');
+  if (copy) navigator.clipboard?.writeText(copy.dataset.copy).then(() => toast('Friend code copied'), () => {});
   const part = e.target.closest('[data-part]');
   if (part) changeSkin({ ...save.skin, [part.dataset.part]: Number(part.dataset.i) });
   if (e.target.closest('[data-skin-random]')) changeSkin(randomSkin());
@@ -518,6 +622,8 @@ ui.modalBody.addEventListener('click', (e) => {
     location.reload();
   }
 });
+
+ui.modalBody.addEventListener('keydown', (e) => { if (e.target.id === 'friend-code' && e.key === 'Enter') addByCode(); });
 
 ui.modalBody.addEventListener('input', (e) => {
   const s = save.settings;
@@ -551,6 +657,8 @@ function refreshCoinsAndBadges() {
   document.querySelectorAll('.js-coins').forEach((el) => (el.textContent = p.coins));
   const n = p.missions.filter((m) => m.done).length;
   document.querySelectorAll('.js-badge').forEach((el) => { el.hidden = n === 0; el.textContent = n; });
+  const r = p.requests || 0;
+  document.querySelectorAll('.js-req').forEach((el) => { el.hidden = r === 0; el.textContent = r; });
 }
 
 // ---------- Input ----------
@@ -563,8 +671,9 @@ const KEYMAP = {
 window.addEventListener('keydown', (e) => {
   if (chatOpen) return;
   if (modal) {
+    if (e.target.tagName === 'INPUT' && e.code !== 'Escape') return; // typing a friend code
     // Esc, or the same key that opened the tab, closes it.
-    const same = { KeyB: 'shop', KeyM: 'missions', KeyN: 'skin' }[e.code] === modal;
+    const same = { KeyB: 'shop', KeyM: 'missions', KeyN: 'skin', KeyP: 'players' }[e.code] === modal;
     if (e.code === 'Escape' || same) { e.preventDefault(); closeModal(); }
     return;
   }
@@ -586,6 +695,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyB') { clearInput(); openModal('shop'); }
   if (e.code === 'KeyM') { clearInput(); openModal('missions'); }
   if (e.code === 'KeyN') { clearInput(); openModal('skin'); }
+  if (e.code === 'KeyP') { clearInput(); openModal('players'); }
   if ((e.code === 'KeyT' || e.code === 'Enter') && multiplayer()) { e.preventDefault(); openChat(); }
 });
 window.addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) input[k] = false; });

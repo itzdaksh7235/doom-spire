@@ -73,9 +73,10 @@ export class NetBackend {
       case 'leave': this.emit('leave', m.id); break;
       case 'board': this.emit('board', m); break;
       case 'chat': this.emit('chat', m); break;
+      case 'social': this.emit('social', m); break;
       case 'note': this.emit('note', m.text); break;
       case 'toast': this.emit('toast', m.text); break;
-      case 'error': this.emit('error', m.text); break;
+      case 'error': this.emit('error', m.text); if (m.join) this.emit('joinFailed'); break;
       case 'finished': this.emit('finished', m); break;
       case 'addTime': this.emit('addTime', m.seconds); break;
       case 'correct': this.emit('correct', m); break;
@@ -110,6 +111,8 @@ export class NetBackend {
   buy(id) { this.send({ t: 'buy', id }); }
   claim(id) { this.send({ t: 'claim', id }); }
   chat(text) { this.send({ t: 'chat', text }); }
+  social() { this.send({ t: 'social' }); }
+  friend(action, pid) { this.send({ t: 'friend', action, pid }); }
   setName(name) { this.send({ t: 'name', name }); }
   // Skin clicks come quickly while choosing, so only send the last one.
   setSkin(skin) {

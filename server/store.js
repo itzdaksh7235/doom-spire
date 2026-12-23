@@ -21,6 +21,12 @@ class FileStore {
 
   async get(token) { return this.data[token] || null; }
 
+  // Finds a profile by its public friend code. Returns { token, profile } or null.
+  async getByPid(pid) {
+    for (const [token, profile] of Object.entries(this.data)) if (profile.pid === pid) return { token, profile };
+    return null;
+  }
+
   save(token, profile) {
     this.data[token] = profile;
     if (!this.timer) this.timer = setTimeout(() => this.flush(), SAVE_DELAY);
@@ -52,12 +58,20 @@ class PgStore {
       data jsonb not null,
       updated_at timestamptz not null default now()
     )`);
+    await this.pool.query(`create index if not exists profiles_pid on profiles ((data->>'pid'))`);
     console.log('Profiles: Postgres');
   }
 
   async get(token) {
+    if (this.pending.has(token)) return this.pending.get(token); // saved a moment ago, not written yet
     const r = await this.pool.query('select data from profiles where token = $1', [token]);
     return r.rows[0] ? r.rows[0].data : null;
+  }
+
+  async getByPid(pid) {
+    for (const [token, profile] of this.pending) if (profile.pid === pid) return { token, profile };
+    const r = await this.pool.query(`select token, data from profiles where data->>'pid' = $1 limit 1`, [pid]);
+    return r.rows[0] ? { token: r.rows[0].token, profile: r.rows[0].data } : null;
   }
 
   save(token, profile) {

@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { Room } from './room.js';
 import { blankProfile, profileView, claimMission } from '../src/rules.js';
 import { cleanSkin } from '../src/skins.js';
+import { Friends, newPid, cleanPid } from './friends.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
 const PUBLIC_MAX = 12, PRIVATE_MAX = 12;
@@ -52,6 +53,7 @@ export class Lobby {
     this.nextId = 1;
     this.lastCount = 0;
     this.tickNo = 0;
+    this.friends = new Friends(this);
     setInterval(() => this.tick(), TICK_MS);
   }
 
@@ -65,6 +67,7 @@ export class Lobby {
       this.handle(c, m).catch((e) => console.error('message error', e));
     });
     ws.on('close', () => {
+      this.friends.offline(c);
       if (c.room) this.leaveRoom(c);
       if (c.profile) c.saveProfile();
       this.clients.delete(c.id);
@@ -107,6 +110,13 @@ export class Lobby {
         if (c.room) c.room.sendRoster();
         return;
       }
+      case 'social': {
+        const now = Date.now();
+        if (now - (c.lastSocial || 0) < 900) return;
+        c.lastSocial = now;
+        return this.friends.send(c);
+      }
+      case 'friend': return this.friends.action(c, m);
       default:
         if (c.room) c.room.handle(c, m);
     }
@@ -123,28 +133,40 @@ export class Lobby {
     if (name) profile.name = name;
     if (m.skin) profile.skin = cleanSkin(m.skin);
     profile.skin = cleanSkin(profile.skin);
+    // A public friend code, so people can add each other without seeing the secret token.
+    if (!profile.pid) {
+      let pid;
+      do pid = newPid(); while (await this.store.getByPid(pid));
+      profile.pid = pid;
+    }
     if (c.ws.readyState !== 1) return; // left while we were loading
     c.token = token;
     c.profile = profile;
     this.clients.set(c.id, c);
+    this.friends.online(c);
     c.saveProfile();
     c.send({ t: 'welcome', id: c.id, token, profile: profileView(profile), online: this.clients.size });
   }
 
   join(c, m) {
-    if (c.room) this.leaveRoom(c);
     let room = null;
     if (m.mode === 'public') {
-      room = [...this.rooms].find((r) => r.kind === 'public' && !r.full) || this.makeRoom('public');
+      room = [...this.rooms].find((r) => r.kind === 'public' && !r.full && r !== c.room) || this.makeRoom('public');
     } else if (m.mode === 'create') {
       room = this.makeRoom('private');
     } else if (m.mode === 'code') {
       room = this.byCode.get(String(m.code || '').toUpperCase().trim());
-      if (!room) return c.send({ t: 'error', text: 'No room with that code' });
-      if (room.full) return c.send({ t: 'error', text: 'That room is full' });
+      if (room && room === c.room) return;
+      if (!room) return c.send({ t: 'error', text: 'No room with that code', join: true });
+      if (room.full) return c.send({ t: 'error', text: 'That room is full', join: true });
+    } else if (m.mode === 'friend') {
+      room = this.friends.joinFriend(c, cleanPid(m.code));
+      if (!room) return;
     } else if (m.mode === 'solo') {
       room = this.makeRoom('solo');
     } else return;
+    if (c.room === room) return;
+    if (c.room) this.leaveRoom(c); // only leave once the new room is sure
     room.add(c);
   }
 
