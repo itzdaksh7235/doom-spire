@@ -141,6 +141,8 @@ function refreshMenu() {
   ui.start.textContent = backend.online ? 'Play Online' : 'Play';
   document.body.classList.toggle('offline', !backend.online);
   if (document.activeElement !== ui.name) ui.name.value = p.name === 'You' ? '' : p.name;
+  const acc = document.getElementById('btn-account');
+  if (acc) acc.textContent = p.username ? `Account: ${p.username}` : 'Log in / Sign up';
   refreshNetStatus();
 }
 
@@ -288,7 +290,11 @@ function onBackend(from, type, data) {
       break;
     case 'round': startRound(data); break;
     case 'boosts': applyBoosts(); if (modal === 'shop') renderModal(); break;
-    case 'profile': refreshCoinsAndBadges(); if (modal === 'shop' || modal === 'missions') renderModal(); if (state === 'menu') refreshMenu(); break;
+    case 'profile':
+      refreshCoinsAndBadges();
+      if (modal === 'shop' || modal === 'missions' || (modal === 'account' && backend.profile.username)) renderModal();
+      if (state === 'menu') refreshMenu();
+      break;
     case 'roster': remotes.roster(data, net.id); break;
     case 'snap': remotes.push(data, net.id); break;
     case 'leave': remotes.remove(data); break;
@@ -304,7 +310,13 @@ function onBackend(from, type, data) {
       }
       break;
     case 'social': if (modal === 'players') renderSocial(data); break;
+    case 'account': note(data); if (modal === 'account') renderModal(); break;
     case 'addTime': round.timeLeft += data; break;
+    case 'roundEnding': // everyone reached the top: the clock now counts down to the next tower
+      round.timeLeft = Math.min(round.timeLeft, data);
+      toast(`Everyone made it! New tower in ${data}s`);
+      flash('#7ee36a');
+      break;
     case 'finished': onFinished(data); break;
     case 'online': if (state === 'menu') refreshNetStatus(); break;
     case 'correct':
@@ -339,6 +351,11 @@ async function connect() {
   const ok = await net.connect(save.settings.name || '', save.skin);
   if (ok) {
     wasOnline = true;
+    // The server's copy of your profile wins: logging in on a new device brings your own name and look.
+    const p = net.profile;
+    if (p.skin) save.skin = cleanSkin(p.skin);
+    if (p.name) { save.settings.name = p.name; ui.name.value = p.name; }
+    markDirty();
     if (!round.active) backend = net; // mid-way through an offline tower: switch when it's back at the menu
     if (state === 'menu') refreshMenu();
     refreshCoinsAndBadges();
@@ -378,10 +395,11 @@ document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('clic
 $('modal-close').addEventListener('click', closeModal);
 
 function renderModal() {
-  ui.modalTitle.textContent = { shop: 'Boost Shop', missions: 'Missions', settings: 'Settings', skin: 'Your Skin', players: 'Players & Friends' }[modal];
+  ui.modalTitle.textContent = { shop: 'Boost Shop', missions: 'Missions', settings: 'Settings', skin: 'Your Skin', players: 'Players & Friends', account: 'Account' }[modal];
   ui.modal.querySelector('.sheet').classList.toggle('wide', modal === 'skin');
   if (modal === 'skin') return renderSkin(); // has its own refresh, so the 3D preview isn't rebuilt on every coin update
   if (modal === 'players') return renderPlayers(); // refreshed by the server's 'social' messages instead
+  if (modal === 'account') return renderAccount();
   if (modal === 'shop') renderShop();
   if (modal === 'missions') renderMissions();
   if (modal === 'settings') renderSettings();
@@ -415,6 +433,53 @@ function renderShop() {
       </div>`;
     }).join('');
 }
+
+// ---------- Account tab ----------
+function renderAccount() {
+  if (!backend.online) {
+    ui.modalBody.innerHTML = `<p class="hint">Accounts need the game server. You're playing offline right now.</p>`;
+    return;
+  }
+  const p = backend.profile;
+  if (p.username) {
+    ui.modalBody.innerHTML = `
+      <div class="card"><div class="icon">✓</div>
+        <div><h4>Logged in as ${esc(p.username)}</h4>
+        <p>Your coins, missions, skin and friends are saved to this account. Log in with the same username and password on any other computer to carry on.</p></div>
+      </div>
+      <button class="btn btn-small btn-ghost" data-logout>Log out on this device</button>`;
+    return;
+  }
+  ui.modalBody.innerHTML = `
+    <p class="hint">You're playing as a guest, so your progress only lives in this browser. Make an account to keep it and play on other devices.</p>
+    <div class="account-forms">
+      <form class="card account-form" data-form="register">
+        <h4>Create account</h4>
+        <p>Keeps everything you have now: ${p.coins} coins, missions, skin and friends.</p>
+        <input name="username" maxlength="16" placeholder="Username" autocomplete="username" spellcheck="false" />
+        <input name="password" type="password" maxlength="72" placeholder="Password (6+ characters)" autocomplete="new-password" />
+        <button class="btn btn-small" type="submit">Create account</button>
+      </form>
+      <form class="card account-form" data-form="login">
+        <h4>Log in</h4>
+        <p>Already have an account? This switches to it. The guest progress on this browser stays behind.</p>
+        <input name="username" maxlength="16" placeholder="Username" autocomplete="username" spellcheck="false" />
+        <input name="password" type="password" maxlength="72" placeholder="Password" autocomplete="current-password" />
+        <button class="btn btn-small btn-ghost" type="submit">Log in</button>
+      </form>
+    </div>
+    <p class="hint">Usernames: 3-16 letters, numbers or _. There's no email, so remember your password: it can't be reset yet.</p>`;
+}
+
+ui.modalBody.addEventListener('submit', (e) => {
+  const form = e.target.closest('[data-form]');
+  if (!form) return;
+  e.preventDefault();
+  const username = form.username.value.trim(), password = form.password.value;
+  if (form.dataset.form === 'register') backend.register(username, password);
+  else backend.login(username, password);
+  form.password.value = '';
+});
 
 // ---------- Players & Friends tab ----------
 let socialTimer = 0, socialData = null;
@@ -604,6 +669,7 @@ ui.modalBody.addEventListener('click', (e) => {
     backend.friend(a, pid);
   }
   if (e.target.closest('[data-addcode]')) addByCode();
+  if (e.target.closest('[data-logout]') && confirm('Log out on this device? You can log back in any time.')) backend.logout();
   const copy = e.target.closest('[data-copy]');
   if (copy) navigator.clipboard?.writeText(copy.dataset.copy).then(() => toast('Friend code copied'), () => {});
   const part = e.target.closest('[data-part]');

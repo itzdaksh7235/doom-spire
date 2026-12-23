@@ -375,3 +375,14 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: #64b852; }
 .head .eye.l { left: 8px; }
 .head .eye.r { right: 8px; }
 .head .eye.r::after { inset: 0 3px 0 0; }
+
+/* ---------- Account tab ---------- */
+.account-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.account-form { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.account-form input {
+  font: 15px system-ui, sans-serif; color: #f4f1ea; background: #12151d;
+  border: 0; box-shadow: inset 0 0 0 2px #3a4156; padding: 9px 10px; user-select: text;
+}
+.account-form input:focus { outline: none; box-shadow: inset 0 0 0 2px #ffb347; }
+.account-form .btn { min-width: 0; }
+@media (max-width: 680px) { .account-forms { grid-template-columns: 1fr; } }

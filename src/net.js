@@ -74,11 +74,18 @@ export class NetBackend {
       case 'board': this.emit('board', m); break;
       case 'chat': this.emit('chat', m); break;
       case 'social': this.emit('social', m); break;
+      case 'account': this.emit('account', m.text); break;
+      case 'login':
+        // Logged in: become that profile. Reloading is the simplest clean switch.
+        localStorage.setItem(TOKEN_KEY, m.token);
+        location.reload();
+        break;
       case 'note': this.emit('note', m.text); break;
       case 'toast': this.emit('toast', m.text); break;
       case 'error': this.emit('error', m.text); if (m.join) this.emit('joinFailed'); break;
       case 'finished': this.emit('finished', m); break;
       case 'addTime': this.emit('addTime', m.seconds); break;
+      case 'roundEnding': this.emit('roundEnding', m.seconds); break;
       case 'correct': this.emit('correct', m); break;
       case 'online': this.playersOnline = m.count; this.emit('online', m.count); break;
       default: break;
@@ -112,6 +119,10 @@ export class NetBackend {
   claim(id) { this.send({ t: 'claim', id }); }
   chat(text) { this.send({ t: 'chat', text }); }
   social() { this.send({ t: 'social' }); }
+  register(username, password) { this.send({ t: 'register', username, password }); }
+  login(username, password) { this.send({ t: 'login', username, password }); }
+  // Forget this device's login; next visit starts as a fresh guest.
+  logout() { localStorage.removeItem(TOKEN_KEY); location.reload(); }
   friend(action, pid) { this.send({ t: 'friend', action, pid }); }
   setName(name) { this.send({ t: 'name', name }); }
   // Skin clicks come quickly while choosing, so only send the last one.

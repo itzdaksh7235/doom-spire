@@ -5,7 +5,7 @@ import { generateTower, B } from '../src/tower.js';
 import { RoundProgress, roundSeconds, randomFloors, randomSeed, profileView } from '../src/rules.js';
 import { SPEED_MULT } from '../src/shop.js';
 
-const NEXT_ROUND_DELAY = 8;   // seconds after everyone finishes
+const NEXT_ROUND_DELAY = 5;   // seconds from everyone finishing to the next tower
 const MIN_SECONDS_PER_FLOOR = 4;
 const MAX_STRIKES = 60;
 
@@ -75,6 +75,17 @@ export class Room {
     this.sendRoster();
     this.sendBoard();
     if (this.kind !== 'solo') this.system(`${c.name} left`);
+    this.checkAllFinished(); // the last climber leaving shouldn't keep the finishers waiting
+  }
+
+  // Once everyone in the room has reached the top, the round ends by itself after a short countdown.
+  checkAllFinished() {
+    if (this.nextAt || this.size === 0) return;
+    const all = [...this.members.values()].every((m) => m.play && m.play.finishTime != null);
+    if (!all || this.kind === 'solo') return; // solo players get the win screen and pick "Next tower" themselves
+    this.nextAt = Date.now() + NEXT_ROUND_DELAY * 1000;
+    this.broadcast({ t: 'roundEnding', seconds: NEXT_ROUND_DELAY });
+    this.system(`Everyone made it! New tower in ${NEXT_ROUND_DELAY} seconds`);
   }
 
   broadcast(msg, except = null) {
@@ -215,8 +226,7 @@ export class Room {
     this.sendProfile(c);
     this.sendBoard();
     if (this.kind !== 'solo') this.system(`${c.name} reached the top in ${elapsed.toFixed(1)}s!`);
-    const everyone = [...this.members.values()].every((m) => m.play && m.play.finishTime != null);
-    if (everyone && !this.nextAt) this.nextAt = Date.now() + NEXT_ROUND_DELAY * 1000;
+    this.checkAllFinished();
   }
 
   onChat(c, m) {

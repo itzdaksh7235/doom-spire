@@ -27,7 +27,14 @@ export class Friends {
   }
 
   online(c) { ensureSocial(c.profile); this.byPid.set(c.profile.pid, c); }
-  offline(c) { if (c.profile && this.byPid.get(c.profile.pid) === c) this.byPid.delete(c.profile.pid); }
+  offline(c) {
+    if (!c.profile || this.byPid.get(c.profile.pid) !== c) return;
+    this.byPid.delete(c.profile.pid);
+    // Still open in another tab or device? Then they're still online.
+    for (const other of this.lobby.clients.values()) {
+      if (other !== c && other.profile?.pid === c.profile.pid) { this.byPid.set(c.profile.pid, other); break; }
+    }
+  }
 
   // Loads another player's profile, online or not. Returns { profile, save, client } or null.
   async load(pid) {

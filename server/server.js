@@ -17,6 +17,9 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
 // Only these files are served: never the server code, saves or node_modules.
 const ALLOWED = [/^\/index\.html$/, /^\/style\.css$/, /^\/src\/[\w-]+\.js$/];
 
+if (process.env.RENDER && !process.env.DATABASE_URL) {
+  console.warn('WARNING: no DATABASE_URL set. Profiles are saved to a file that is wiped on every deploy or restart.');
+}
 const store = await createStore(ROOT);
 const lobby = new Lobby(store);
 
@@ -42,7 +45,25 @@ const server = http.createServer(async (req, res) => {
 });
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
-wss.on('connection', (ws) => lobby.connect(ws));
+wss.on('connection', (ws, req) => {
+  // Behind a host's proxy (Render, or TRUST_PROXY=1) the real address is the last one the proxy added
+  // to x-forwarded-for; earlier entries can be faked by the client, so they're ignored.
+  const fwd = req.headers['x-forwarded-for'];
+  const behindProxy = process.env.RENDER || process.env.TRUST_PROXY;
+  const ip = (behindProxy && typeof fwd === 'string' && fwd.split(',').at(-1).trim()) || req.socket.remoteAddress || '?';
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  lobby.connect(ws, ip);
+});
+
+// Ping every 30 s: hosting proxies drop connections that look idle, and this also clears out dead ones.
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) { ws.terminate(); continue; }
+    ws.isAlive = false;
+    ws.ping();
+  }
+}, 30_000);
 
 server.listen(PORT, () => {
   console.log(`Doom Spire running: http://localhost:${PORT}`);

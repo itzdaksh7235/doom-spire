@@ -28,6 +28,8 @@ export function profileView(profile) {
     coins: profile.coins,
     best: profile.best,
     pid: profile.pid || null,
+    username: profile.account?.username || null, // set once the guest has made an account
+    skin: profile.skin || null,
     requests: (profile.requestsIn || []).length, // friend requests waiting
     missions: new Missions(profile, () => {}).list(),
   };

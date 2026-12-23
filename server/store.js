@@ -27,9 +27,14 @@ class FileStore {
     return null;
   }
 
+  async getByUsername(username) {
+    for (const [token, profile] of Object.entries(this.data)) if (profile.account?.username === username) return { token, profile };
+    return null;
+  }
+
   save(token, profile) {
     this.data[token] = profile;
-    if (!this.timer) this.timer = setTimeout(() => this.flush(), SAVE_DELAY);
+    if (!this.timer) this.timer = setTimeout(() => this.flush().catch((e) => console.error('save failed:', e.message)), SAVE_DELAY);
   }
 
   async flush() {
@@ -52,13 +57,16 @@ class PgStore {
   async init() {
     const { default: pg } = await import('pg');
     const local = /localhost|127\.0\.0\.1/.test(this.url);
-    this.pool = new pg.Pool({ connectionString: this.url, ssl: local ? false : { rejectUnauthorized: false } });
+    this.pool = new pg.Pool({ connectionString: this.url, ssl: local ? false : { rejectUnauthorized: false }, max: 5 });
+    // Hosted databases (like Neon) close idle connections. Without this handler that would crash the server.
+    this.pool.on('error', (e) => console.error('database connection dropped:', e.message));
     await this.pool.query(`create table if not exists profiles (
       token text primary key,
       data jsonb not null,
       updated_at timestamptz not null default now()
     )`);
     await this.pool.query(`create index if not exists profiles_pid on profiles ((data->>'pid'))`);
+    await this.pool.query(`create unique index if not exists profiles_username on profiles ((data->'account'->>'username'))`);
     console.log('Profiles: Postgres');
   }
 
@@ -74,9 +82,15 @@ class PgStore {
     return r.rows[0] ? { token: r.rows[0].token, profile: r.rows[0].data } : null;
   }
 
+  async getByUsername(username) {
+    for (const [token, profile] of this.pending) if (profile.account?.username === username) return { token, profile };
+    const r = await this.pool.query(`select token, data from profiles where data->'account'->>'username' = $1 limit 1`, [username]);
+    return r.rows[0] ? { token: r.rows[0].token, profile: r.rows[0].data } : null;
+  }
+
   save(token, profile) {
     this.pending.set(token, profile);
-    if (!this.timer) this.timer = setTimeout(() => this.flush(), SAVE_DELAY);
+    if (!this.timer) this.timer = setTimeout(() => this.flush().catch((e) => console.error('save failed:', e.message)), SAVE_DELAY);
   }
 
   async flush() {
@@ -85,11 +99,18 @@ class PgStore {
     const items = [...this.pending];
     this.pending.clear();
     for (const [token, data] of items) {
-      await this.pool.query(
-        `insert into profiles (token, data, updated_at) values ($1, $2, now())
+      try {
+        await this.pool.query(
+          `insert into profiles (token, data, updated_at) values ($1, $2, now())
          on conflict (token) do update set data = excluded.data, updated_at = now()`,
-        [token, data],
-      );
+          [token, data],
+        );
+      } catch (e) {
+        // Couldn't save (database briefly unreachable): keep it and try again shortly.
+        console.error('save failed, retrying:', e.message);
+        if (!this.pending.has(token)) this.pending.set(token, data);
+        if (!this.timer) this.timer = setTimeout(() => this.flush().catch((e) => console.error('save failed:', e.message)), 5000);
+      }
     }
   }
 }
