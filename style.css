@@ -386,3 +386,110 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: #64b852; }
 .account-form input:focus { outline: none; box-shadow: inset 0 0 0 2px #ffb347; }
 .account-form .btn { min-width: 0; }
 @media (max-width: 680px) { .account-forms { grid-template-columns: 1fr; } }
+
+/* ---------- Touch controls (phones and tablets) ---------- */
+#game { touch-action: none; }
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+body { overscroll-behavior: none; -webkit-touch-callout: none; }
+body.touch .hud-keys { display: none; }
+
+#touch {
+  position: fixed; inset: 0; z-index: 6;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.t-btn {
+  position: absolute;
+  display: grid; place-items: center;
+  width: 52px; height: 52px; padding: 0;
+  font: 22px system-ui, sans-serif; color: #f4f1ea;
+  background: rgba(12, 14, 20, 0.45);
+  border: 0; border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+  touch-action: none;
+}
+.t-btn:active, .t-btn.down, .t-btn.on { background: rgba(100, 184, 82, 0.6); }
+.t-jump {
+  width: 86px; height: 86px; font-size: 38px;
+  right: calc(26px + env(safe-area-inset-right)); bottom: calc(34px + env(safe-area-inset-bottom));
+}
+.t-crouch { right: calc(124px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); }
+.t-check { right: calc(42px + env(safe-area-inset-right)); bottom: calc(132px + env(safe-area-inset-bottom)); }
+.t-pause {
+  top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: 44px; height: 44px; font-size: 15px; border-radius: 10px;
+}
+.t-side {
+  position: absolute; right: calc(104px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top));
+  display: flex; gap: 8px;
+}
+.t-side .t-btn { position: static; width: 44px; height: 44px; font-size: 19px; }
+.t-stick {
+  position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px;
+  border-radius: 50%; background: rgba(12, 14, 20, 0.3);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); pointer-events: none;
+}
+.t-stick i {
+  position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px;
+  border-radius: 50%; background: rgba(244, 241, 234, 0.55);
+}
+
+/* "Turn sideways" hint: only on a phone held upright while playing */
+#rotate {
+  display: none; position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%); z-index: 7;
+  padding: 8px 14px; background: rgba(12, 14, 20, 0.75); font-size: 14px; pointer-events: none;
+}
+@media (orientation: portrait) and (max-width: 700px) { body.touch.playing #rotate { display: block; } }
+
+/* ---------- Small screens (phones in landscape are only ~360-430px tall) ---------- */
+.screen { overflow-y: auto; }
+@media (max-height: 520px) {
+  .panel { gap: 8px; padding: 12px 20px; }
+  h1 { font-size: 46px; }
+  h2 { font-size: 30px; }
+  .kicker { font-size: 11px; }
+  .tag { display: none; }
+  .btn { font-size: 19px; padding: 11px 22px; min-width: 200px; }
+  .btn-small { font-size: 13px; padding: 8px 12px; min-width: 0; }
+  .name-row input, .join-box input { font-size: 14px; padding: 7px 10px; }
+  .stats { font-size: 20px; gap: 18px; }
+  .corner { top: 10px; right: 10px; }
+
+  .hud-top { top: 8px; left: 8px; gap: 6px; }
+  .chip { padding: 5px 9px; font-size: 15px; }
+  .label { font-size: 9px; letter-spacing: 1px; }
+  .hud-right { top: 8px; right: 8px; }
+  #board { top: 58px; left: 8px; min-width: 160px; font-size: 12px; padding: 4px 0; }
+  #toast { font-size: 24px; top: 18%; }
+  #chat { bottom: 12px; width: min(320px, 45vw); }
+  #chat-log { font-size: 12px; }
+  #notes { bottom: 120px; right: 86px; }
+  .note { font-size: 11px; padding: 6px 9px; }
+
+  .sheet { max-height: 94vh; }
+  .sheet header { padding: 8px 14px; }
+  .sheet h3 { font-size: 20px; }
+  #modal-body { padding: 10px 14px 14px; gap: 8px; }
+  .card { padding: 8px 10px; gap: 10px; grid-template-columns: 36px 1fr auto; }
+  .card .btn { min-width: 84px; font-size: 13px; padding: 8px 10px; }
+  .skin-view { height: 220px; }
+  .skin-editor { grid-template-columns: 200px 1fr; }
+}
+/* With touch controls, keep the chat and leaderboard clear of the thumbs. */
+body.touch #chat { left: 50%; transform: translateX(-50%); bottom: auto; top: 64px; width: min(360px, 50vw); }
+body.touch #notes { top: calc(64px + env(safe-area-inset-top)); bottom: auto; right: 76px; }
+/* Phone held upright: stack the buttons down the right side, below the score chips. */
+@media (orientation: portrait) and (max-width: 700px) {
+  .t-pause { top: calc(70px + env(safe-area-inset-top)); left: auto; right: 12px; transform: none; }
+  .t-side { top: calc(124px + env(safe-area-inset-top)); right: 12px; flex-direction: column; }
+  body.touch #notes { top: auto; bottom: 240px; right: 12px; }
+  #rotate { bottom: auto; top: 40%; }
+}
+@media (orientation: portrait) and (max-width: 500px) {
+  .hud-top { top: 8px; left: 8px; gap: 5px; }
+  .hud-right { top: 8px; right: 8px; }
+  .chip { padding: 4px 7px; font-size: 14px; }
+  .label { font-size: 8px; letter-spacing: 1px; }
+  .t-pause { top: calc(56px + env(safe-area-inset-top)); }
+  .t-side { top: calc(108px + env(safe-area-inset-top)); }
+  #board { top: 56px; left: 8px; font-size: 12px; min-width: 150px; }
+}

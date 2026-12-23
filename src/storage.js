@@ -27,7 +27,7 @@ export function loadSave() {
       Object.assign(save, raw);
       save.settings = { ...DEFAULTS().settings, ...(raw.settings || {}) };
       save.missions = raw.missions || {};
-    }
+    } else save.isNew = true; // first visit on this browser (not saved)
   } catch { /* corrupt save: start fresh */ }
   return save;
 }

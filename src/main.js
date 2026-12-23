@@ -13,6 +13,7 @@ import { NetBackend } from './net.js';
 import { RemotePlayers } from './players.js';
 import { SKIN_PARTS, cleanSkin, randomSkin, resolveSkin } from './skins.js';
 import { SkinPreview } from './skin-preview.js';
+import { TouchControls } from './touch.js';
 
 // ---------- Tuning ----------
 const BASE_SENS = 0.0022;
@@ -20,6 +21,14 @@ const STEP = 1 / 120; // physics runs at a fixed 120 steps per second; rendering
 
 // ---------- Save data (settings, plus coins/missions for offline play) ----------
 const save = loadSave();
+const firstVisit = !!save.isNew;
+delete save.isNew;
+
+// ---------- Touch or mouse? ----------
+// Phones and tablets get on-screen controls. It switches by itself if a touch screen laptop uses both.
+const TOUCH_SENS = 0.0055; // radians per pixel dragged, times the sensitivity setting
+let touchMode = matchMedia('(pointer: coarse)').matches;
+if (firstVisit && touchMode) save.settings.quality = 'fast'; // phones: start with the lighter graphics
 let dirty = false;
 const markDirty = () => { dirty = true; };
 setInterval(() => { if (dirty) { writeSave(save); dirty = false; } }, 2000);
@@ -130,6 +139,8 @@ function setState(next) {
   ui.win.hidden = next !== 'won';
   ui.hud.hidden = next !== 'playing';
   if (next !== 'playing') closeChat(false);
+  document.body.classList.toggle('playing', next === 'playing');
+  if (touch) touch.show(next === 'playing' && touchMode);
   if (next === 'menu') refreshMenu();
   if (next === 'paused') refreshPause();
   if (next === 'playing') { acc = 0; snapCamera(); }
@@ -164,6 +175,7 @@ function refreshRoomHud() {
   ui.board.hidden = !multi;
   ui.chat.hidden = !multi;
   ui.keys.querySelector('.js-online').hidden = !multi;
+  if (touch) touch.setChat(multi);
   if (multi) setText(ui.room, roomKind === 'private' ? roomCode : 'Public');
 }
 
@@ -174,7 +186,11 @@ async function enterGame() {
       await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     }
   } catch { /* fullscreen not allowed: play windowed */ }
-  try { await canvas.requestPointerLock(); } catch { /* blocked right after Esc: click to retry */ }
+  if (touchMode) {
+    try { await screen.orientation.lock('landscape'); } catch { /* not supported (iPhone) or not fullscreen */ }
+  } else {
+    try { await canvas.requestPointerLock(); } catch { /* blocked right after Esc: click to retry */ }
+  }
   setState('playing');
 }
 
@@ -217,7 +233,7 @@ $('btn-resume').addEventListener('click', enterGame);
 ui.newTower.addEventListener('click', nextTower);
 $('btn-quit').addEventListener('click', leaveToMenu);
 $('btn-again').addEventListener('click', nextTower);
-canvas.addEventListener('click', () => { if (state === 'playing' && !document.pointerLockElement) canvas.requestPointerLock(); });
+canvas.addEventListener('click', () => { if (state === 'playing' && !touchMode && !document.pointerLockElement) canvas.requestPointerLock(); });
 
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && state === 'playing') setState('paused');
@@ -255,6 +271,7 @@ function closeChat(send) {
   ui.chatInput.blur();
 }
 
+ui.chatInput.addEventListener('blur', () => closeChat(false)); // phone keyboard closed
 ui.chatInput.addEventListener('keydown', (e) => {
   e.stopPropagation(); // typing must not move the player
   if (e.key === 'Enter') { e.preventDefault(); closeChat(true); }
@@ -751,19 +768,46 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
   if (!round.active) return;
-  if (e.code === 'KeyR') {
-    backend.reset(false); // going back on purpose doesn't count as a reset
-    player.respawn(checkpoint());
-    backend.posNow(posOf(player));
-    snapCamera();
-    toast('Back to checkpoint');
-  }
+  if (e.code === 'KeyR') goCheckpoint();
   if (e.code === 'KeyB') { clearInput(); openModal('shop'); }
   if (e.code === 'KeyM') { clearInput(); openModal('missions'); }
   if (e.code === 'KeyN') { clearInput(); openModal('skin'); }
   if (e.code === 'KeyP') { clearInput(); openModal('players'); }
   if ((e.code === 'KeyT' || e.code === 'Enter') && multiplayer()) { e.preventDefault(); openChat(); }
 });
+function goCheckpoint() {
+  if (!round.active) return;
+  backend.reset(false); // going back on purpose doesn't count as a reset
+  player.respawn(checkpoint());
+  backend.posNow(posOf(player));
+  snapCamera();
+  toast('Back to checkpoint');
+}
+
+// On-screen controls (only shown in touch mode while playing).
+const touch = new TouchControls(input, {
+  look(dx, dy) {
+    if (state !== 'playing' || !player) return;
+    const k = TOUCH_SENS * save.settings.sens;
+    player.yaw -= dx * k;
+    player.pitch -= dy * k * (save.settings.invertY ? -1 : 1);
+    player.pitch = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, player.pitch));
+  },
+  pause() { clearInput(); setState('paused'); },
+  checkpoint: goCheckpoint,
+  open(name) { clearInput(); openModal(name); },
+  chat() { openChat(); },
+});
+
+function setTouchMode(on) {
+  if (on === touchMode) return;
+  touchMode = on;
+  document.body.classList.toggle('touch', on);
+  touch.show(state === 'playing' && on);
+}
+document.body.classList.toggle('touch', touchMode);
+window.addEventListener('pointerdown', (e) => setTouchMode(e.pointerType !== 'mouse'), true);
+
 window.addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) input[k] = false; });
 window.addEventListener('blur', clearInput);
 function clearInput() { for (const k in input) input[k] = false; }

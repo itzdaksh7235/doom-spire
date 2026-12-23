@@ -103,17 +103,21 @@ export class Player {
     const ev = { died: false, finished: false, jumped: false, landed: 0, bounced: false };
 
     this.crouching = input.crouch;
-    this.sprinting = input.sprint && input.f && !this.crouching;
+    // Touch joystick (analog) or keys (on/off).
+    const stick = input.stick;
+    this.sprinting = input.sprint && (stick ? input.ay > 0.4 : input.f) && !this.crouching;
 
-    // Wish direction from keys + where we're looking.
-    const fwd = (input.f ? 1 : 0) - (input.b ? 1 : 0);
-    const str = (input.r ? 1 : 0) - (input.l ? 1 : 0);
+    // Wish direction from the keys or joystick + where we're looking.
+    const fwd = stick ? input.ay : (input.f ? 1 : 0) - (input.b ? 1 : 0);
+    const str = stick ? input.ax : (input.r ? 1 : 0) - (input.l ? 1 : 0);
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     let wx = -s * fwd + c * str, wz = -c * fwd - s * str;
     const len = Math.hypot(wx, wz);
     if (len > 0) { wx /= len; wz /= len; }
+    // A small push on the joystick walks slowly (handy on beams); keys are always full speed.
+    const push = stick ? Math.min(1, 0.35 + len * 0.75) : 1;
 
-    const speed = this.crouching ? SNEAK : (this.sprinting ? SPRINT : WALK) * this.mods.speed;
+    const speed = (this.crouching ? SNEAK : (this.sprinting ? SPRINT : WALK) * this.mods.speed) * push;
     // Strong grip on ground (slippery on ice), some control in the air.
     const k = this.onGround ? (this.onIce ? 4.5 : 20) : len > 0 ? 7 : 1.2;
     const a = 1 - Math.exp(-k * dt);
