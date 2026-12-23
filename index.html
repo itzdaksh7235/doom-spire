@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Doom Spire</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- In-game HUD -->
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <div class="chip"><span class="label">Floor</span><span id="hud-floor">1 / 6</span></div>
+      <div class="chip" id="chip-time"><span class="label">Time left</span><span id="hud-time">4:00</span></div>
+      <div class="chip"><span class="label">Resets</span><span id="hud-resets">0</span></div>
+      <div class="chip" id="chip-room" hidden><span class="label">Room</span><span id="hud-room">-</span></div>
+    </div>
+    <ol id="board" hidden></ol>
+    <div id="chat" hidden>
+      <div id="chat-log"></div>
+      <input id="chat-input" maxlength="140" placeholder="Say something… (Enter to send, Esc to cancel)" autocomplete="off" hidden />
+    </div>
+    <div class="hud-right">
+      <div class="chip coin-chip"><span class="coin-icon"></span><span class="js-coins">0</span></div>
+      <div id="hud-boosts"></div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="fps" hidden></div>
+    <div id="toast"></div>
+    <div id="notes"></div>
+    <div class="hud-keys" id="hud-keys">WASD move · Space jump · Shift sprint · C crouch · B shop · M missions · N skin · R checkpoint<span class="js-online"> · T chat</span> · Esc pause</div>
+  </div>
+  <div id="flash"></div>
+
+  <!-- Start screen -->
+  <section id="menu" class="screen">
+    <div class="corner"><div class="chip coin-chip"><span class="coin-icon"></span><span class="js-coins">0</span></div></div>
+    <div class="panel">
+      <p class="kicker">a voxel parkour climb</p>
+      <h1>Doom<br />Spire</h1>
+      <p class="tag">Random floors. Beat the clock.<br />Touch a <span class="red">red block</span> and you drop back to your last checkpoint.</p>
+      <div class="name-row">
+        <label for="name-input" class="label">Your name</label>
+        <input id="name-input" maxlength="16" placeholder="Player" autocomplete="off" spellcheck="false" />
+      </div>
+      <button id="btn-start" class="btn">Play Online</button>
+      <div class="row js-online">
+        <button id="btn-solo" class="btn btn-small btn-ghost">Solo</button>
+        <button id="btn-create" class="btn btn-small btn-ghost">Create room</button>
+        <div class="join-box">
+          <input id="code-input" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" />
+          <button id="btn-join" class="btn btn-small btn-ghost">Join</button>
+        </div>
+      </div>
+      <p class="small" id="net-status">Connecting…</p>
+      <div class="row">
+        <button class="btn btn-small" data-open="shop">Shop</button>
+        <button class="btn btn-small" data-open="missions">Missions <span class="badge js-badge" hidden>0</span></button>
+        <button class="btn btn-small" data-open="skin">Skin</button>
+        <button class="btn btn-small" data-open="settings">Settings</button>
+      </div>
+      <p class="small" id="menu-best"></p>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="pause" class="screen" hidden>
+    <div class="corner"><div class="chip coin-chip"><span class="coin-icon"></span><span class="js-coins">0</span></div></div>
+    <div class="panel">
+      <h2>Paused</h2>
+      <button id="btn-resume" class="btn">Resume</button>
+      <div class="row">
+        <button class="btn btn-small" data-open="shop">Shop</button>
+        <button class="btn btn-small" data-open="missions">Missions <span class="badge js-badge" hidden>0</span></button>
+        <button class="btn btn-small" data-open="skin">Skin</button>
+        <button class="btn btn-small" data-open="settings">Settings</button>
+      </div>
+      <div class="row">
+        <button id="btn-newtower" class="btn btn-small btn-ghost">New tower</button>
+        <button id="btn-quit" class="btn btn-small btn-ghost">Main menu</button>
+      </div>
+      <p class="small" id="pause-room"></p>
+    </div>
+  </section>
+
+  <!-- Win -->
+  <section id="win" class="screen" hidden>
+    <div class="corner"><div class="chip coin-chip"><span class="coin-icon"></span><span class="js-coins">0</span></div></div>
+    <div class="panel">
+      <p class="kicker">you reached the top</p>
+      <h2>Spire cleared</h2>
+      <div class="stats">
+        <div><span class="label">Time</span><span id="win-time">0:00.0</span></div>
+        <div><span class="label">Resets</span><span id="win-resets">0</span></div>
+        <div><span class="label">Coins</span><span id="win-coins">+0</span></div>
+        <div><span class="label">Best</span><span id="win-best">-</span></div>
+      </div>
+      <p class="small" id="win-next"></p>
+      <button id="btn-again" class="btn">Next tower</button>
+      <div class="row">
+        <button class="btn btn-small" data-open="shop">Shop</button>
+        <button class="btn btn-small" data-open="missions">Missions <span class="badge js-badge" hidden>0</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Shop / Missions / Settings sheet -->
+  <section id="modal" class="screen" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header>
+        <h3 id="modal-title">Shop</h3>
+        <div class="chip coin-chip"><span class="coin-icon"></span><span class="js-coins">0</span></div>
+        <button class="close" id="modal-close" aria-label="Close">✕</button>
+      </header>
+      <div id="modal-body"></div>
+    </div>
+  </section>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
